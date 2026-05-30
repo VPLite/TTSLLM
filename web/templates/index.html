@@ -1,0 +1,156 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>TTSLLM Voice Assistant</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        .chat-container { height: calc(100vh - 300px); }
+        .glow-mic { animation: pulse 1.5s infinite; }
+        @keyframes pulse {
+            0% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+            70% { transform: scale(1.05); box-shadow: 0 0 0 10px rgba(239, 68, 68, 0); }
+            100% { transform: scale(1); box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.7); }
+        }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-thumb { background: #4b5563; border-radius: 3px; }
+    </style>
+</head>
+<body class="bg-gray-900 text-white font-sans overflow-hidden">
+    <div class="container mx-auto p-4 max-w-5xl h-screen flex flex-col">
+        <header class="flex justify-between items-center mb-4 bg-gray-800 p-4 rounded-xl shadow-lg border border-gray-700">
+            <div class="flex items-center gap-3">
+                <div class="w-10 h-10 bg-blue-500 rounded-lg flex items-center justify-center">
+                    <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"></path></svg>
+                </div>
+                <h1 class="text-xl font-bold tracking-tight text-blue-400">TTSLLM Assistant</h1>
+            </div>
+            
+            <div class="flex items-center gap-4">
+                <div class="flex items-center gap-2 bg-gray-700 px-3 py-1.5 rounded-lg border border-gray-600">
+                    <span class="text-[10px] font-bold uppercase text-gray-400">Звук</span>
+                    <label class="relative inline-flex items-center cursor-pointer">
+                        <input type="checkbox" id="ttsToggle" class="sr-only peer" {% if tts_enabled %}checked{% endif %}>
+                        <div class="w-9 h-5 bg-gray-600 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-500"></div>
+                    </label>
+                </div>
+
+                <select id="modeSelect" class="bg-gray-700 text-xs rounded-lg px-3 py-1.5 border border-gray-600 outline-none">
+                    <option value="push-to-talk">Рація (PTT)</option>
+                    <option value="voice-activation">Голос (VAD)</option>
+                </select>
+
+                <button onclick="toggleSettings()" class="p-2 hover:bg-gray-700 rounded-full border border-gray-600">
+                    <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37a1.724 1.724 0 002.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
+                </button>
+            </div>
+        </header>
+
+        <div id="chat" class="chat-container flex-1 overflow-y-auto mb-4 bg-gray-800 p-6 space-y-4 rounded-2xl border border-gray-700 shadow-inner">
+            <div class="flex justify-start">
+                <div class="bg-blue-600 text-white p-4 rounded-2xl rounded-tl-none max-w-[80%] shadow-md">Привіт! Я твій асистент. Чим можу допомогти?</div>
+            </div>
+        </div>
+
+        <footer class="bg-gray-800 p-4 rounded-2xl border border-gray-700 shadow-xl relative">
+            <div id="volumeBar" class="absolute top-0 left-0 h-1 bg-blue-500 transition-all duration-100" style="width: 0%"></div>
+            <div class="flex gap-4 items-center">
+                <button id="micBtn" class="w-16 h-16 bg-gray-700 hover:bg-blue-600 rounded-2xl flex items-center justify-center transition-all shadow-xl active:scale-90 border border-gray-600">
+                    <svg class="w-8 h-8 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11a7 7 0 01-7 7m0 0a7 7 0 01-7-7m7 7v4m0 0H8m4 0h4m-4-8a3 3 0 01-3-3V5a3 3 0 116 0v6a3 3 0 01-3 3z"></path></svg>
+                </button>
+                <div class="flex-1 flex bg-gray-900 rounded-2xl border border-gray-700 overflow-hidden focus-within:border-blue-500">
+                    <input type="text" id="textInput" placeholder="Пишіть повідомлення..." class="flex-1 bg-transparent px-6 py-4 outline-none text-sm">
+                    <button id="sendBtn" class="px-6 hover:text-blue-400 transition-colors"><svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 19l9 2-9-18-9 18 9-2zm0 0v-8"></path></svg></button>
+                </div>
+                <div id="transcription" class="text-[10px] text-gray-500 truncate max-w-[100px] italic">Idle</div>
+            </div>
+        </footer>
+    </div>
+
+    <div id="settingsModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm">
+        <div class="bg-gray-800 w-full max-w-md p-6 rounded-2xl border border-gray-700 shadow-2xl">
+            <div class="flex justify-between items-center mb-6"><h2 class="text-xl font-bold">Налаштування</h2><button onclick="toggleSettings()" class="text-2xl">&times;</button></div>
+            <div class="space-y-6">
+                <div>
+                    <label class="text-xs font-bold text-gray-400 uppercase mb-2 block">Ollama URL</label>
+                    <div class="flex gap-2 mb-2">
+                        <input type="text" id="ollamaUrl" value="{{ ollama_url }}" class="flex-1 bg-gray-900 border border-gray-600 rounded-lg px-4 py-2 text-sm outline-none">
+                        <button onclick="saveUrl()" class="bg-blue-600 px-4 py-2 rounded-lg text-sm font-bold">ОК</button>
+                    </div>
+                    <div id="urlHistory" class="space-y-1 max-h-32 overflow-y-auto">
+                        {% for url in ollama_history %}
+                        <div class="flex justify-between items-center bg-gray-900 p-2 rounded-lg group">
+                            <span class="text-xs cursor-pointer hover:text-blue-400" onclick="setUrl('{{ url }}')">{{ url }}</span>
+                            <button onclick="deleteUrl('{{ url }}')" class="text-red-500">&times;</button>
+                        </div>
+                        {% endfor %}
+                    </div>
+                </div>
+                <div>
+                    <label class="text-xs font-bold text-gray-400 uppercase mb-2 block">Мікрофон</label>
+                    <select id="deviceSelect" class="w-full bg-gray-900 border border-gray-600 rounded-lg px-4 py-2 text-sm outline-none">
+                        <option value="default">Системний стандарт</option>
+                        {% for dev in devices %}
+                        <option value="{{ dev.id }}">{{ dev.name }}</option>
+                        {% endfor %}
+                    </select>
+                </div>
+                <div>
+                    <label class="text-xs font-bold text-gray-400 uppercase mb-2 block">Чутливість (VAD)</label>
+                    <input type="range" id="thresholdRange" min="0.001" max="0.1" step="0.001" value="0.005" class="w-full h-2 bg-gray-700 rounded-lg cursor-pointer accent-blue-500">
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let ws;
+        function connect() {
+            ws = new WebSocket(`ws://${window.location.host}/ws`);
+            ws.onmessage = (e) => {
+                const data = JSON.parse(e.data);
+                if (data.type === 'message') addMessage(data.role, data.content);
+                else if (data.type === 'volume') document.getElementById('volumeBar').style.width = (data.value * 500) + '%';
+                else if (data.type === 'transcription') document.getElementById('transcription').innerText = data.text;
+            };
+            ws.onclose = () => setTimeout(connect, 1000);
+        }
+        connect();
+
+        function toggleSettings() { document.getElementById('settingsModal').classList.toggle('hidden'); }
+        function send(obj) { if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(obj)); }
+
+        function sendMessage() {
+            const input = document.getElementById('textInput');
+            const text = input.value.trim();
+            if (text) { addMessage('user', text); send({type: 'text_message', value: text}); input.value = ''; }
+        }
+        document.getElementById('sendBtn').onclick = sendMessage;
+        document.getElementById('textInput').onkeypress = (e) => { if (e.key === 'Enter') sendMessage(); };
+
+        document.getElementById('ttsToggle').onchange = (e) => send({type: 'set_tts', value: e.target.checked});
+        document.getElementById('modeSelect').onchange = (e) => send({type: 'set_mode', value: e.target.value});
+        document.getElementById('deviceSelect').onchange = (e) => send({type: 'set_device', value: e.target.value});
+        document.getElementById('thresholdRange').oninput = (e) => send({type: 'set_threshold', value: e.target.value});
+
+        function saveUrl() { send({type: 'set_url', value: document.getElementById('ollamaUrl').value}); setTimeout(() => location.reload(), 100); }
+        function setUrl(u) { document.getElementById('ollamaUrl').value = u; saveUrl(); }
+        function deleteUrl(u) { send({type: 'delete_url', value: u}); setTimeout(() => location.reload(), 100); }
+
+        const micBtn = document.getElementById('micBtn');
+        let isRecording = false;
+        micBtn.onmousedown = () => { isRecording = true; micBtn.classList.add('bg-red-600', 'glow-mic'); send({type: 'start_record'}); };
+        window.onmouseup = () => { if (isRecording) { isRecording = false; micBtn.classList.remove('bg-red-600', 'glow-mic'); send({type: 'stop_record'}); } };
+
+        function addMessage(role, text) {
+            const chat = document.getElementById('chat');
+            const div = document.createElement('div');
+            div.className = `flex ${role === 'user' ? 'justify-end' : 'justify-start'}`;
+            div.innerHTML = `<div class="${role === 'user' ? 'bg-gray-700' : 'bg-blue-600'} text-white p-4 rounded-2xl ${role === 'user' ? 'rounded-tr-none' : 'rounded-tl-none'} max-w-[80%] shadow-lg animate-in fade-in slide-in-from-bottom-2"><p class="text-sm">${text}</p></div>`;
+            chat.appendChild(div);
+            chat.scrollTop = chat.scrollHeight;
+        }
+    </script>
+</body>
+</html>

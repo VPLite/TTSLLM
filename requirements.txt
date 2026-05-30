@@ -1,0 +1,5 @@
+aiohttp
+pydantic
+numpy
+sounddevice
+# piper-tts (install via: pip install piper-tts)

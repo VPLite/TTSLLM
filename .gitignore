@@ -1,0 +1,25 @@
+# Бінарні файли та бібліотеки (занадто важкі для GitHub)
+libs/
+models/
+piper_bin/
+*.dll
+*.onnx
+*.exe
+*.bin
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+ENV/
+
+# Динамічні налаштування веб-інтерфейсу
+config/web_settings.json
+
+# Тимчасові файли та IDE
+.vscode/
+.idea/
+*.swp
+*.log
